@@ -8,15 +8,15 @@
 @font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono-var.ttf') format('truetype'); font-weight: 100 800; font-style: normal; font-display: swap; }
 
 :root {
-  --bg: #000000;
+  --bg: #0a0a0f;
   --font-ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-display: 'Fraunces', Georgia, serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
-  --panel: #0b0b0d;
-  --panel-2: #161619;
-  --panel-3: #1f1f24;
-  --border: #2e2e36;
-  --border-strong: #484854;
+  --panel: rgba(18, 18, 26, 0.62);
+  --panel-2: rgba(30, 30, 40, 0.68);
+  --panel-3: rgba(44, 44, 56, 0.74);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.20);
   --text: #ffffff;
   --text-dim: #d6d6de;
   --muted: #b0b0bc;
@@ -31,14 +31,20 @@
   --warn: #e8c468;
   --danger: #e8837a;
 
-  --radius: 10px;
+  --radius: 16px;
+  --glass-blur: 16px;
+  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(1200px 900px at 8% -5%, rgba(232, 196, 104, 0.16), transparent 60%),
+    radial-gradient(1000px 800px at 95% 5%, rgba(143, 214, 168, 0.10), transparent 55%),
+    linear-gradient(180deg, #0d0d14 0%, #000000 100%);
+  background-attachment: fixed;
   color: var(--text);
   font: 400 15px/1.65 var(--font-ui);
   font-feature-settings: 'cv11' 1;
@@ -351,3 +357,114 @@ svg.spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-
 ::-webkit-scrollbar-track { background: var(--panel); }
 ::-webkit-scrollbar-thumb { background: var(--panel-3); border-radius: 6px; border: 2px solid var(--panel); }
 ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+/* ==========================================================================
+   Material-inspired glassmorphism layer
+   Applies translucent, blurred surfaces and elevation to the existing UI
+   without changing its class names or markup.
+   ========================================================================== */
+
+/* Glass surfaces */
+.panel,
+.card,
+.sidebar,
+.modal,
+.toast,
+.viewExportBar,
+.ai-side,
+.ai-main,
+.chat-panel,
+.chat-msg.user,
+.chat-msg.bot,
+.chat-proposal,
+.chat-note,
+.gs-drop {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Material elevation for primary surfaces */
+.card, .panel { border-radius: var(--radius); }
+
+/* Sticky table header / first column stay readable over blurred content */
+.table-wrap thead th,
+.table-wrap td:first-child,
+.table-wrap th:first-child {
+  background: var(--panel-2);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+/* Inputs: frosted fields */
+input, select, textarea {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Buttons: Material elevation + press feedback */
+button, a.btn {
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease, background 0.12s ease;
+}
+button:active, a.btn:active { transform: scale(0.98); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+button.ghost {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Nav: glass sidebar with active glow */
+.sidebar {
+  background: rgba(10, 10, 16, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+.nav a.active {
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 18px rgba(232, 196, 104, 0.12);
+}
+
+/* Modal overlay: stronger blur */
+.modal-bg {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal {
+  background: var(--panel);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+/* Toasts */
+#toasts .toast {
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+
+/* Chat launcher: floating glass button */
+.chat-launcher {
+  background: var(--accent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--accent-line);
+}
+
+/* Badges: subtle glass */
+.badge { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* Scrollbars: glassy */
+::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); background-clip: content-box; }
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
