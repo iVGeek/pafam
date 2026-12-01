@@ -20,14 +20,27 @@ function movingAverageForecast(monthlyQuantities, opts = {}) {
   const avgPerWeek = pricing.round2((avgPerMonth / DAYS_PER_MONTH) * 7);
   const avgPerDay = pricing.round2(avgPerMonth / DAYS_PER_MONTH);
   const sufficient = months.length >= minObs;
+  // Simple seasonal index: ratio of the current month's historical average
+  // to the overall average. Only applied when we have >= 12 months so every
+  // calendar month is represented at least once.
+  const seasonalIndex = opts.seasonalIndex != null ? Number(opts.seasonalIndex) : 1;
+  const hasSeason = opts.seasonalIndex != null && months.length >= 12;
+  const forecastBase = hasSeason ? avgPerMonth * seasonalIndex : avgPerMonth;
+  // Confidence band: +/- 1 standard deviation of monthly quantities.
+  const mean = avgPerMonth;
+  const variance = months.length ? months.reduce((s, q) => s + (Number(q) - mean) ** 2, 0) / months.length : 0;
+  const stdDev = Math.sqrt(variance);
   return {
     months: months.length,
     totalQty: pricing.round2(totalQty),
     avgPerMonth,
     avgPerWeek,
     avgPerDay,
-    forecastQty30d: sufficient ? Math.round(avgPerMonth) : 0,
-    confidence: sufficient ? 'medium' : 'insufficient',
+    forecastQty30d: sufficient ? Math.max(0, Math.round(forecastBase)) : 0,
+    seasonalIndex: hasSeason ? pricing.round4(seasonalIndex) : null,
+    rangeLow: sufficient ? Math.max(0, Math.round(forecastBase - stdDev)) : 0,
+    rangeHigh: sufficient ? Math.round(forecastBase + stdDev) : 0,
+    confidence: sufficient ? (months.length >= 12 ? 'medium-high' : 'medium') : 'insufficient',
     sufficient,
     reason: sufficient ? null : `need >= ${minObs} delivery months (have ${months.length})`,
   };
@@ -69,6 +82,28 @@ function backtest(opts = {}) {
     reason: results.length ? null : `need >= ${MIN_OBS} months of delivered history per product (have ${totalProducts} product(s), none sufficient)`,
     results: results.slice(0, opts.limit || 25),
   };
+}
+
+// Seasonal index for the month after the last observed month, using the
+// historical average for that calendar month vs the overall average.
+function seasonalIndexFor(monthlyEntries) {
+  if (!monthlyEntries || monthlyEntries.length < 12) return null;
+  const byCalMonth = new Map();
+  for (const [ym, q] of monthlyEntries) {
+    const m = Number(String(ym).slice(5, 7));
+    if (!byCalMonth.has(m)) byCalMonth.set(m, []);
+    byCalMonth.get(m).push(Number(q) || 0);
+  }
+  if (byCalMonth.size < 12) return null;
+  const overall = monthlyEntries.reduce((s, [, q]) => s + (Number(q) || 0), 0) / monthlyEntries.length;
+  if (overall <= 0) return null;
+  const lastYm = monthlyEntries[monthlyEntries.length - 1][0];
+  const lastMonth = Number(String(lastYm).slice(5, 7));
+  const nextMonth = lastMonth === 12 ? 1 : lastMonth + 1;
+  const bucket = byCalMonth.get(nextMonth);
+  if (!bucket || !bucket.length) return null;
+  const monthAvg = bucket.reduce((s, q) => s + q, 0) / bucket.length;
+  return monthAvg / overall;
 }
 
 function _getOrders() {
@@ -118,7 +153,7 @@ function forecastBaseline(opts = {}) {
     const pid = pidStr ? Number(pidStr) : null;
     const cid = cidStr ? Number(cidStr) : null;
     const months = Array.from(ymMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-    const fc = movingAverageForecast(months.map(([, q]) => q));
+    const fc = movingAverageForecast(months.map(([, q]) => q), { seasonalIndex: seasonalIndexFor(months) });
     const product = pid ? db.prepare('SELECT display_name FROM products WHERE id=?').get(pid) : null;
     const customer = cid ? db.prepare('SELECT name FROM customers WHERE id=?').get(cid) : null;
     series.push({
@@ -146,7 +181,7 @@ function forecastBaseline(opts = {}) {
     const ymMap2 = new Map();
     for (const pt of p.points) ymMap2.set(pt.month, (ymMap2.get(pt.month) || 0) + pt.quantity);
     const months = Array.from(ymMap2.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-    const fc = movingAverageForecast(months.map(([, q]) => q));
+    const fc = movingAverageForecast(months.map(([, q]) => q), { seasonalIndex: seasonalIndexFor(months) });
     return {
       productId: p.productId,
       productName: p.productName,

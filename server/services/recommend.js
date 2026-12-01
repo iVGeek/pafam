@@ -217,4 +217,29 @@ function recommendations(opts = {}) {
   return out.slice(0, limit);
 }
 
-module.exports = { recommendationFor, recommendations, orderQuantityFor, roundUpTo };
+// Greedy purchasing optimisation under a capital limit (brief section 18):
+// pick recommendations by contribution-per-capital ratio until the limit is
+// reached. Returns selected and skipped recommendations.
+function optimiseBuyList(recs, capitalLimit) {
+  const limit = Number(capitalLimit);
+  const items = (recs || []).slice().sort((a, b) => {
+    const ra = (a.contribution || 0) / Math.max(1, a.cashRequirement || 1);
+    const rb = (b.contribution || 0) / Math.max(1, b.cashRequirement || 1);
+    return rb - ra;
+  });
+  const selected = [];
+  const skipped = [];
+  let used = 0;
+  for (const r of items) {
+    const cost = Number(r.cashRequirement) || 0;
+    if (Number.isFinite(limit) && limit > 0 && used + cost > limit) {
+      skipped.push({ productId: r.productId, reason: 'capital limit exceeded', cashRequirement: cost });
+      continue;
+    }
+    selected.push(r);
+    used += cost;
+  }
+  return { selected, skipped, capitalUsed: Math.round(used * 100) / 100, capitalLimit: Number.isFinite(limit) ? limit : null };
+}
+
+module.exports = { recommendationFor, recommendations, orderQuantityFor, roundUpTo, optimiseBuyList };

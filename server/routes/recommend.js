@@ -33,6 +33,12 @@ router.get('/recommendations', (req, res) => {
   res.json({ rows, summary });
 });
 
+router.get('/recommendations/optimise', (req, res) => {
+  const rows = recommend.recommendations({ actionableOnly: req.query.actionable === '1' });
+  const limit = req.query.capital != null ? Number(req.query.capital) : null;
+  res.json(recommend.optimiseBuyList(rows, limit));
+});
+
 router.get('/recommendations/:productId', (req, res) => {
   const rec = recommend.recommendationFor(Number(req.params.productId), { destination: req.query.destination });
   if (!rec) return res.status(404).json({ error: 'no open demand for product' });
