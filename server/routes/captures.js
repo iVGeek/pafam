@@ -130,15 +130,22 @@ router.post('/captures/:id/promote', auth.requireRole('buyer'), (req, res, next)
     const cap = db.prepare('SELECT * FROM captures WHERE id = ?').get(id);
     if (!cap) return res.status(404).json({ error: 'capture not found' });
     const b = req.body || {};
+    const parsed = cap.parsed_json ? JSON.parse(cap.parsed_json) : {};
     if (!b.customerId || !b.productId) return res.status(400).json({ error: 'customerId and productId required' });
-    const quantity = Number(b.quantity) || 0;
+    const quantity = Number(b.quantity != null ? b.quantity : (parsed.suggestedQuantity || 0)) || 0;
+    const targetPrice = b.targetPrice != null ? Number(b.targetPrice) : (parsed.suggestedPrice != null ? Number(parsed.suggestedPrice) : null);
+    const currency = b.currency || parsed.suggestedCurrency || 'USD';
+    const neededBy = b.neededBy || (parsed.deadlines && parsed.deadlines[0]) || null;
     const info = db.prepare(
-      `INSERT INTO demands(customer_id, product_id, status, quantity, target_price, currency, needed_by, source, approved, notes)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO demands(customer_id, product_id, status, quantity, unit, target_price, currency, needed_by, source, approved, notes,
+         packaging_requirement, delivery_basis, destination, owner, evidence_link)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       Number(b.customerId), Number(b.productId), 'open', quantity,
-      b.targetPrice != null ? Number(b.targetPrice) : null, b.currency || 'USD',
-      b.neededBy || null, 'note', b.approved ? 1 : 0, `From ${cap.source} capture #${id}: ${cap.title || ''}`
+      b.unit || null, targetPrice, currency, neededBy, 'note', b.approved ? 1 : 0,
+      `From ${cap.source} capture #${id}: ${cap.title || ''}`,
+      b.packagingRequirement || null, b.deliveryBasis || null, b.destination || null,
+      b.owner || null, `capture:${id}`
     );
     const demandId = Number(info.lastInsertRowid);
     db.prepare("UPDATE captures SET status = 'promoted', demand_id = ? WHERE id = ?").run(demandId, id);

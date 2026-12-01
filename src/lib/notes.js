@@ -53,6 +53,10 @@ function parseNote(text) {
     barcodes: [],
     customerHint: null,
     productHints: [],
+    deadlines: [],
+    channels: [],
+    objections: [],
+    competitorQuotes: [],
     language: 'en',
   };
   if (!raw.trim()) return out;
@@ -111,6 +115,41 @@ function parseNote(text) {
   const ofRe = /\b(?:of|de|del|du)\s+([A-Z][\w&.'\-]*(?:\s+[\w&.'\-]+){0,3})/g;
   while ((m = ofRe.exec(raw)) !== null) { if (ph.length < 6) ph.push(m[1].trim().slice(0, 50)); }
   out.productHints = Array.from(new Set(ph)).slice(0, 6);
+
+  // Deadlines: ISO, numeric and month-name dates.
+  const isoRe = /\b\d{4}-\d{2}-\d{2}\b/g;
+  const numDateRe = /\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/g;
+  const monthRe = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?/gi;
+  for (const r of [isoRe, numDateRe, monthRe]) {
+    let mm;
+    while ((mm = r.exec(raw)) !== null) {
+      if (!out.deadlines.includes(mm[0])) out.deadlines.push(mm[0]);
+    }
+  }
+  out.deadlines = out.deadlines.slice(0, 8);
+
+  // Channel restrictions/mentions.
+  const channelWords = ['amazon', 'ebay', 'wholesale', 'retail', 'online', 'offline', 'marketplace', 'b2b', 'b2c'];
+  for (const w of channelWords) {
+    if (new RegExp('\\b' + w + '\\b', 'i').test(lower)) out.channels.push(w);
+  }
+  out.channels = Array.from(new Set(out.channels));
+
+  // Objections: sentences containing negative intent.
+  const objectionRe = /[^.!?]*\b(too expensive|not interested|can'?t|won'?t|no thanks|objection|reject|refuse|unacceptable)\b[^.!?]*[.!?]?/gi;
+  let om;
+  while ((om = objectionRe.exec(raw)) !== null) {
+    const s = om[0].trim().slice(0, 160);
+    if (s && !out.objections.includes(s)) out.objections.push(s);
+  }
+  out.objections = out.objections.slice(0, 6);
+
+  // Competitor quotes: prices found near competitor/rival keywords.
+  if (/competitor|rival|other supplier|alternative/i.test(lower)) {
+    for (const p of out.prices) out.competitorQuotes.push(p);
+  }
+
+  out.extractionConfidence = Math.min(1, (out.quantities.length ? 0.3 : 0) + (out.prices.length ? 0.3 : 0) + (out.barcodes.length ? 0.2 : 0) + (out.intents.length ? 0.2 : 0));
 
   if (/[ñáéíóú¿¡]/i.test(raw) || /\b(cliente|pedido|cotiz|necesit)/i.test(lower)) out.language = 'es';
 
