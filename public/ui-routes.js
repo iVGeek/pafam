@@ -1263,8 +1263,7 @@ routes.customers = async () => {
 async function loadCustomers() { return GET('/customers'); }
 
 routes.demands = async () => {
-  const rows = await GET('/demands');
-  const customers = await loadCustomers();
+  const [rows, customers] = await Promise.all([GET('/demands'), loadCustomers()]);
   $('#view').innerHTML = `
     <div class="split">
       <div class="panel"><h2>Demand book</h2>
@@ -1332,8 +1331,7 @@ routes.demands = async () => {
 };
 
 routes.quotes = async () => {
-  const rows = await GET('/quotes');
-  const customers = await loadCustomers();
+  const [rows, customers] = await Promise.all([GET('/quotes'), loadCustomers()]);
   $('#view').innerHTML = `
     <div class="split">
       <div class="panel"><h2>Deals &amp; quotes</h2>
@@ -1411,8 +1409,10 @@ function openQuoteCompare(r) {
 }
 
 routes.suppliers = async () => {
-  const rows = await GET('/suppliers');
-  const cards = await GET('/supplier-scorecards').catch(() => []);
+  const [rows, cards] = await Promise.all([
+    GET('/suppliers'),
+    GET('/supplier-scorecards').catch(() => []),
+  ]);
   const cardsHtml = (cards && cards.length) ? `
     <div class="panel" style="margin-bottom:16px">
       <h2>Supplier scorecards <span class="muted small">— brief §18: fill, on-time, confirmation accuracy, quality, terms — cheapest alone is not enough</span></h2>
