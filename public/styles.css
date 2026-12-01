@@ -129,7 +129,8 @@ th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--bo
 th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 tr:hover td { background: var(--panel-2); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.table-wrap { overflow: auto; max-height: 68vh; }
+.table-wrap { overflow: auto; max-height: 68vh; font-size: 12.5px; }
+.table-wrap th, .table-wrap td { padding: 6px 8px; }
 .table-wrap thead th { position: sticky; top: 0; background: var(--panel); z-index: 2; box-shadow: 0 1px 0 var(--border); }
 .table-wrap th.sortable { cursor: pointer; user-select: none; }
 .table-wrap th.sortable:hover { color: var(--text); }
