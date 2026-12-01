@@ -337,12 +337,19 @@ async function exportView(format) {
 function installExportBar() {
   const root = $('#view');
   if (!root || $('.viewExportBar', root)) return;
-  const grid = viewGrid();
-  if (!grid.rows.length) return;
+  // Count rows cheaply; building the full export grid here made every screen
+  // switch slow on large tables. viewGrid() runs again when exporting.
+  let rowCount = 0;
+  $$('table', root).forEach((t) => {
+    const body = t.tBodies && t.tBodies[0];
+    if (!body) return;
+    for (const r of body.rows) if (!isPlaceholderRow(r)) rowCount += 1;
+  });
+  if (!rowCount) return;
   const bar = document.createElement('div');
   bar.className = 'viewExportBar';
   bar.innerHTML = `
-    <span class="small muted">${num(grid.rows.length)} rows on this screen</span>
+    <span class="small muted">${num(rowCount)} rows on this screen</span>
     <span class="small muted viewExportBarHint">export honours the current search</span>
     <span class="spacer"></span>
     <button class="btn sm" data-vx="xlsx" title="Download this screen as Excel">${icon('download', 15)}Excel</button>

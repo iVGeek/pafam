@@ -148,8 +148,7 @@ routes.offers = async () => {
   const params = state._offerFilter || (state._offerFilter = { limit: 40, offset: 0 });
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v !== '' && v != null) qs.set(k, v); });
-  const data = await GET('/offers?' + qs.toString());
-  const cats = await GET('/categories');
+  const [data, cats] = await Promise.all([GET('/offers?' + qs.toString()), GET('/categories')]);
   const supOpts = state.suppliers.map((s) => `<option value="${esc(s.code)}" ${params.supplier === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const catOpts = cats.slice(0, 60).map((c) => `<option value="${esc(c.category)}" ${params.category === c.category ? 'selected' : ''}>${esc(c.category)} (${c.n})</option>`).join('');
   $('#view').innerHTML = `
@@ -278,8 +277,7 @@ routes.exceptions = async () => {
   const qs = new URLSearchParams({ resolved: String(resolved) });
   if (sup) qs.set('supplier', sup);
   if (type) qs.set('type', type);
-  const rows = await GET('/exceptions?' + qs.toString());
-  const summary = await GET('/exceptions/summary').catch(() => null);
+  const [rows, summary] = await Promise.all([GET('/exceptions?' + qs.toString()), GET('/exceptions/summary').catch(() => null)]);
   const supOpts = summary && summary.bySupplier ? summary.bySupplier.map((s) => `<option value="${esc(s.supplier)}" ${s.supplier === sup ? 'selected' : ''}>${esc(s.supplier)} (${s.n})</option>`).join('') : '';
   const typeOpts = summary && summary.byType ? summary.byType.map((t) => `<option value="${esc(t.type)}" ${t.type === type ? 'selected' : ''}>${esc(t.type)} (${t.n})</option>`).join('') : '';
   $('#view').innerHTML = `
@@ -1485,8 +1483,7 @@ routes.suppliers = async () => {
 };
 
 routes.settings = async () => {
-  const s = await GET('/settings');
-  const fx = await GET('/fx');
+  const [s, fx] = await Promise.all([GET('/settings'), GET('/fx')]);
   $('#view').innerHTML = `
     <div class="settings-layout">
       <div class="panel"><h2>Platform settings</h2>
@@ -1789,8 +1786,7 @@ async function promoteCapture(capId, cap) {
 }
 
 routes.alerts = async () => {
-  const d = await GET('/alerts');
-  const thr = can('admin') ? await GET('/alert-thresholds').catch(() => ({ rows: [] })) : { rows: [] };
+  const [d, thr] = await Promise.all([GET('/alerts'), can('admin') ? GET('/alert-thresholds').catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] })]);
   const unread = (d.rows||[]).filter(r=>r.read===0).length;
   const thrHtml = can('admin') ? `
     <div class="panel" style="margin-top:16px">
@@ -1890,8 +1886,7 @@ routes.shipments = async () => {
 };
 
 routes.orders = async () => {
-  const rows = await GET('/orders');
-  const customers = await loadCustomers();
+  const [rows, customers] = await Promise.all([GET('/orders'), loadCustomers()]);
   const canEdit = can('buyer');
   const settledRows = rows.filter(o => o.realised.settled);
   const totalRealised = settledRows.reduce((s, o) => s + o.realised.realisedMargin, 0);
@@ -2073,8 +2068,7 @@ routes.trends = async () => {
 };
 
 routes.reports = async () => {
-  const d = await GET('/reports');
-  const integ = await GET('/integrations');
+  const [d, integ] = await Promise.all([GET('/reports'), GET('/integrations')]);
   const o = d.overview || {};
   const wins = Object.entries(d.wins || {});
   const maxWin = Math.max(1, ...wins.map((w) => w[1]));
@@ -2239,9 +2233,12 @@ routes.performance = async () => {
 
 routes.buying = async () => {
   const only = state._recActionable ? '?actionable=1' : '';
-  const ranked = await GET('/opportunities').catch(() => ({ opportunities: [] }));
+  const [ranked, d] = await Promise.all([
+    GET('/opportunities').catch(() => ({ opportunities: [] })),
+    GET('/recommendations' + only),
+  ]);
   state._opps = ranked.opportunities || [];
-  const d = await GET('/recommendations' + only);
+  // d already resolved above
   state._recs = d.rows || [];
   const s = d.summary || {};
   const recStatus = (r) => {
