@@ -491,7 +491,7 @@ body.chat-expanded .layout .main { margin-right: min(980px, 96vw); }
 }
 input, select, textarea { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .badge { backdrop-filter: none; -webkit-backdrop-filter: none; }
-.panel, .card, .ai-side, .ai-main, .modal { contain: layout paint style; }
+.panel, .card, .ai-side, .ai-main { min-width: 0; overflow: hidden; contain: layout paint style; }
 @media (max-width: 900px) {
   .grid { grid-template-columns: 1fr !important; }
   .split { grid-template-columns: 1fr !important; }
