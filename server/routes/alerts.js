@@ -43,8 +43,8 @@ router.get('/trends', (req, res) => {
   if (req.query.productId) {
     const id = Number(req.query.productId);
     const rows = trends.productTrends(id);
-    const series = trends.productSeries(id);
-    return res.json({ productId: id, rows, series });
+    const ps = trends.productSeries(id);
+    return res.json({ productId: id, rows, series: ps.series, pooled: ps.pooled });
   }
   const rows = trends.allTrends({ onlyChanged: req.query.changed === '1' });
   res.json({ rows: rows.slice(0, Math.min(Number(req.query.limit) || 100, 1000)) });

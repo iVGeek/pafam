@@ -154,17 +154,54 @@ function windowChange(points, days) {
 }
 
 // Per-supplier series with the standard 7/30/90/180-day windows (§12/§13).
+function median(values) {
+  if (!values || !values.length) return null;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : round4((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+function seriesStats(points) {
+  const values = (points || []).map((p) => Number(p.unitCostBase)).filter(Number.isFinite);
+  if (!values.length) {
+    return { count: 0, min: null, max: null, range: null, median: null, mean: null, stdDev: null, outliers: [], distinctOwners: 0 };
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const mean = values.reduce((s, v) => s + v, 0) / values.length;
+  const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length;
+  const stdDev = Math.sqrt(variance);
+  const outliers = (points || []).filter((p) => {
+    const v = Number(p.unitCostBase);
+    return Number.isFinite(v) && stdDev > 0 && Math.abs(v - mean) > 2 * stdDev;
+  }).map((p) => ({ observedAt: p.observedAt, value: Number(p.unitCostBase) }));
+  return {
+    count: values.length,
+    min: round4(min),
+    max: round4(max),
+    range: round4(max - min),
+    median: median(values),
+    mean: round4(mean),
+    stdDev: round4(stdDev),
+    outliers,
+    distinctOwners: new Set((points || []).map((p) => p.supplierCode).filter(Boolean)).size,
+  };
+}
+
 function productSeries(productId) {
   const keys = db.prepare(
     `SELECT DISTINCT supplier_code, gtin_canonical FROM price_history WHERE product_id = ?`
   ).all(Number(productId));
-  return keys.map((k) => {
+  const allPoints = [];
+  const series = keys.map((k) => {
     const points = seriesFor(k.supplier_code, k.gtin_canonical);
+    allPoints.push(...points.map((p) => ({ ...p, supplierCode: k.supplier_code })));
     return {
       supplierCode: k.supplier_code,
       gtin: k.gtin_canonical,
       points,
       observations: points.length,
+      stats: seriesStats(points),
       windows: {
         d7: windowChange(points, 7),
         d30: windowChange(points, 30),
@@ -173,6 +210,17 @@ function productSeries(productId) {
       },
     };
   });
+  // Matched-supplier (pooled) series across all suppliers for this product.
+  const pooledPoints = allPoints.sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt));
+  return {
+    series,
+    pooled: {
+      points: pooledPoints,
+      observations: pooledPoints.length,
+      stats: seriesStats(pooledPoints),
+      distinctOwners: new Set(pooledPoints.map((p) => p.supplierCode).filter(Boolean)).size,
+    },
+  };
 }
 
-module.exports = { computeTrend, severityForChange, trendFor, allTrends, priceMovers, productTrends, productSeries, windowChange, round4 };
+module.exports = { computeTrend, severityForChange, trendFor, allTrends, priceMovers, productTrends, productSeries, windowChange, seriesStats, median, round4 };

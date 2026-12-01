@@ -2134,6 +2134,7 @@ routes.trends = async () => {
         </div>
         <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>7-day</th><th>30-day</th><th>90-day</th><th>180-day</th></tr></thead>
           <tbody><tr><td>${windowCell(s.windows.d7)}</td><td>${windowCell(s.windows.d30)}</td><td>${windowCell(s.windows.d90)}</td><td>${windowCell(s.windows.d180)}</td></tr></tbody></table></div>
+        <div class="small muted" style="margin:6px 0">Min ${money(s.stats.min)} · median ${money(s.stats.median)} · max ${money(s.stats.max)} · ${s.stats.count} obs · ${s.stats.distinctOwners} owner(s)${s.stats.outliers.length ? ' · ' + s.stats.outliers.length + ' outlier(s)' : ''}</div>
         <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Observed</th><th>List date</th><th class="num">Base/bottle</th><th>Source</th><th>Gap</th></tr></thead>
           <tbody>${obs}</tbody></table></div>
       </div>`;
