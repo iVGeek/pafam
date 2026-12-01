@@ -955,7 +955,7 @@ routes.placements = async () => {
   };
 
   $('#view').innerHTML = `
-    <div class="split">
+    <div style="display:flex;flex-direction:column;gap:16px">
       <div class="panel">
         <h2>New order placement <span class="muted small">— cost price + full-box quantities</span></h2>
         <div class="muted small" style="margin:6px 0 12px">Pick the supplier, load the lines from the purchase plan (or add products), set whole boxes, then save the placement or export it to send.</div>
