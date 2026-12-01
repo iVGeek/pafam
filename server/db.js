@@ -546,6 +546,9 @@ function migrate() {
     ['other_tax_pct', 'REAL'],
     ['recoverable_tax_pct', 'REAL'],
     ['origin_country', 'TEXT'],
+    ['duty_confirmed_by', 'TEXT'],
+    ['duty_confirmed_at', 'TEXT'],
+    ['duty_source', 'TEXT'],
   ];
   for (const [c, ddl] of supplierCols) ensureColumn('suppliers', c, ddl);
 
@@ -592,10 +595,39 @@ function migrate() {
   ensureColumn('offers', 'units_per_case_source', "TEXT NOT NULL DEFAULT 'unknown'");
 
   // demands: version history (brief section 15). A revised demand is never
-  // edited in place — a new row supersedes the old one and links back to it, so
+  // edited in place – a new row supersedes the old one and links back to it, so
   // "what we believed, and when" is always recoverable.
   ensureColumn('demands', 'supersedes_demand_id', 'INTEGER');
   ensureColumn('demands', 'superseded_by_demand_id', 'INTEGER');
+
+  // demands: brief section 14 demand fields (packaging, substitutes, delivery
+  // basis/destination, payment terms, evidence, owner, confidence, etc.).
+  const demandCols = [
+    ['unit', 'TEXT'],
+    ['packaging_requirement', 'TEXT'],
+    ['substitutes', 'TEXT'],
+    ['delivery_basis', 'TEXT'],
+    ['destination', 'TEXT'],
+    ['payment_terms', 'TEXT'],
+    ['evidence_link', 'TEXT'],
+    ['meeting_date', 'TEXT'],
+    ['owner', 'TEXT'],
+    ['last_reconfirmation', 'TEXT'],
+    ['requirement_type', 'TEXT'],
+    ['extraction_confidence', 'REAL'],
+    ['match_confidence', 'REAL'],
+  ];
+  for (const [c, ddl] of demandCols) ensureColumn('demands', c, ddl);
+
+  // customers: brief section 14 customer record fields.
+  const customerCols = [
+    ['company', 'TEXT'],
+    ['account_owner', 'TEXT'],
+    ['us_destination', 'TEXT'],
+    ['selling_channels', 'TEXT'],
+    ['contacts', 'TEXT'],
+  ];
+  for (const [c, ddl] of customerCols) ensureColumn('customers', c, ddl);
 
   // uploads: the auto-cleaned snapshot of every import (the system standard
   // template). Kept beside the audit row so the UI can offer the cleaned file

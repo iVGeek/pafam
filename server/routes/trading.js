@@ -252,12 +252,20 @@ router.post('/demands', auth.requireRole('buyer'), (req, res) => {
   const b = req.body || {};
   if (!b.customerId || !b.productId) return res.status(400).json({ error: 'customerId and productId required' });
   const info = db.prepare(
-    `INSERT INTO demands(customer_id, product_id, status, quantity, target_price, currency, needed_by, source, approved, expiry_date, notes)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    `INSERT INTO demands(customer_id, product_id, status, quantity, unit, target_price, currency, needed_by,
+       source, approved, expiry_date, notes, packaging_requirement, substitutes, delivery_basis, destination,
+       payment_terms, evidence_link, meeting_date, owner, last_reconfirmation, requirement_type,
+       extraction_confidence, match_confidence)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   ).run(
     Number(b.customerId), Number(b.productId), b.status || 'open', Number(b.quantity) || 0,
-    b.targetPrice != null ? Number(b.targetPrice) : null, b.currency || 'USD', b.neededBy || null,
-    b.source || 'manual', b.approved ? 1 : 0, b.expiryDate || null, b.notes || null
+    b.unit || null, b.targetPrice != null ? Number(b.targetPrice) : null, b.currency || 'USD', b.neededBy || null,
+    b.source || 'manual', b.approved ? 1 : 0, b.expiryDate || null, b.notes || null,
+    b.packagingRequirement || null, b.substitutes || null, b.deliveryBasis || null, b.destination || null,
+    b.paymentTerms || null, b.evidenceLink || null, b.meetingDate || null, b.owner || null,
+    b.lastReconfirmation || null, b.requirementType || null,
+    b.extractionConfidence != null ? Number(b.extractionConfidence) : null,
+    b.matchConfidence != null ? Number(b.matchConfidence) : null
   );
   audit('user', 'demand-add', 'demand', Number(info.lastInsertRowid));
   res.json({ ok: true, id: Number(info.lastInsertRowid) });

@@ -74,6 +74,20 @@ router.post('/suppliers/:code', auth.requireRole('admin'), (req, res) => {
   res.json(db.prepare('SELECT * FROM suppliers WHERE code = ?').get(code));
 });
 
+router.post('/suppliers/:code/confirm-duty', auth.requireRole('analyst'), (req, res) => {
+  const code = req.params.code;
+  const current = db.prepare('SELECT * FROM suppliers WHERE code = ?').get(code);
+  if (!current) return res.status(404).json({ error: 'supplier not found' });
+  const b = req.body || {};
+  const source = String(b.source || '').trim();
+  if (!source) return res.status(400).json({ error: 'duty source (broker/adviser reference) is required' });
+  db.prepare(
+    `UPDATE suppliers SET duty_confirmed_by = ?, duty_confirmed_at = datetime('now'), duty_source = ? WHERE code = ?`
+  ).run(req.user.username, source, code);
+  audit(req.user.username, 'confirm-duty', 'supplier', code, source);
+  res.json(db.prepare('SELECT * FROM suppliers WHERE code = ?').get(code));
+});
+
 router.get('/uploads', (req, res) => {
   res.json(db.prepare('SELECT * FROM uploads ORDER BY uploaded_at DESC').all());
 });

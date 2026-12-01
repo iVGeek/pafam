@@ -247,7 +247,7 @@ routes.products = async () => {
             <td class="num">${p.size_ml ? num(p.size_ml) + 'ml' : '—'}</td>
             <td class="num">${p.offer_count}</td>
             <td class="num">${p.supplier_count > 1 ? `<span class="badge good">${p.supplier_count}</span>` : p.supplier_count}</td>
-            <td><button class="sm ghost" data-cmp="${p.id}">Compare</button></td>
+            <td><button class="sm ghost" data-cmp="${p.id}">Compare</button> <button class="sm ghost" data-aliases="${p.id}">Aliases</button></td>
           </tr>`).join('') || '<tr><td colspan="7" class="muted">No products.</td></tr>'}
         </tbody>
       </table></div>
@@ -268,6 +268,69 @@ routes.products = async () => {
   $('#pdNext').addEventListener('click', () => { state._prodOffset = offset + limit; render(); });
   $('#pdLimit').addEventListener('change', (e) => { state._prodLimit = Number(e.target.value); state._prodOffset = 0; render(); });
   $$('#view [data-cmp]').forEach((b) => b.addEventListener('click', () => openCompare(Number(b.dataset.cmp))));
+  $$('#view [data-aliases]').forEach((b) => b.addEventListener('click', async () => {
+    const pid = Number(b.dataset.aliases);
+    try {
+      const aliases = await GET('/products/' + pid + '/aliases');
+      modal('Product aliases', `
+        <div class="muted small" style="margin-bottom:8px">Aliases resolve barcodes/SKUs/text to this product (staff brief §6). Verified aliases are trusted; unverified ones need review.</div>
+        <div class="table-wrap" style="max-height:320px"><table><thead><tr><th>Type</th><th>Value</th><th>Level</th><th class="num">Units/case</th><th>Source</th><th>Verified</th><th></th></tr></thead>
+        <tbody id="aliasBody">${aliases.map((a) => `<tr data-aid="${a.id}">
+          <td>${esc(a.alias_type)}</td>
+          <td class="mono">${esc(a.alias_value)}</td>
+          <td>${esc(a.packaging_level || '—')}</td>
+          <td class="num">${a.units_per_case != null ? num(a.units_per_case) : '—'}</td>
+          <td class="small muted">${esc(a.source || '')}</td>
+          <td>${a.verified ? '<span class="badge good">yes</span>' : '<span class="badge warn">no</span>'}</td>
+          <td><button class="sm ghost" data-aliasdel="${a.id}">Remove</button></td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">No aliases.</td></tr>'}</tbody></table></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:12px">
+          <div class="field"><label>Type</label><select id="alType"><option value="gtin">gtin</option><option value="case_gtin">case_gtin</option><option value="sku">sku</option><option value="text">text</option></select></div>
+          <div class="field"><label>Value</label><input id="alValue" /></div>
+          <div class="field"><label>Level</label><select id="alLevel"><option value="">—</option><option value="unit">unit</option><option value="case">case</option><option value="multipack">multipack</option></select></div>
+          <div class="field"><label>Units/case</label><input id="alUnits" type="number" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <label class="small"><input type="checkbox" id="alVerified" /> Verified</label>
+          <span class="spacer"></span>
+          <button id="alAdd">Add alias</button>
+        </div>`, (bg) => {
+        const refresh = async () => {
+          const list = await GET('/products/' + pid + '/aliases');
+          const body = bg.querySelector('#aliasBody');
+          body.innerHTML = list.map((a) => `<tr data-aid="${a.id}">
+            <td>${esc(a.alias_type)}</td><td class="mono">${esc(a.alias_value)}</td>
+            <td>${esc(a.packaging_level || '—')}</td><td class="num">${a.units_per_case != null ? num(a.units_per_case) : '—'}</td>
+            <td class="small muted">${esc(a.source || '')}</td>
+            <td>${a.verified ? '<span class="badge good">yes</span>' : '<span class="badge warn">no</span>'}</td>
+            <td><button class="sm ghost" data-aliasdel="${a.id}">Remove</button></td>
+          </tr>`).join('') || '<tr><td colspan="7" class="muted">No aliases.</td></tr>';
+          body.querySelectorAll('[data-aliasdel]').forEach((btn) => btn.addEventListener('click', async () => {
+            try { await DEL('/products/' + pid + '/aliases/' + btn.dataset.aliasdel); toast('Alias removed', 'ok'); await refresh(); }
+            catch (e) { toast(e.message, 'err'); }
+          }));
+        };
+        bg.querySelector('#alAdd').addEventListener('click', async () => {
+          try {
+            await POST('/products/' + pid + '/aliases', {
+              aliasType: bg.querySelector('#alType').value,
+              aliasValue: bg.querySelector('#alValue').value,
+              packagingLevel: bg.querySelector('#alLevel').value || null,
+              unitsPerCase: bg.querySelector('#alUnits').value === '' ? null : Number(bg.querySelector('#alUnits').value),
+              verified: bg.querySelector('#alVerified').checked,
+            });
+            toast('Alias added', 'ok');
+            bg.querySelector('#alValue').value = '';
+            await refresh();
+          } catch (e) { toast(e.message, 'err'); }
+        });
+        bg.querySelectorAll('[data-aliasdel]').forEach((btn) => btn.addEventListener('click', async () => {
+          try { await DEL('/products/' + pid + '/aliases/' + btn.dataset.aliasdel); toast('Alias removed', 'ok'); await refresh(); }
+          catch (e) { toast(e.message, 'err'); }
+        }));
+      });
+    } catch (e) { toast(e.message, 'err'); }
+  }));
 };
 
 routes.exceptions = async () => {
@@ -1276,7 +1339,13 @@ routes.demands = async () => {
           <div data-pp><input data-pp-input placeholder="search product…" /><input type="hidden" data-pp-id /><div data-pp-results style="margin-top:6px;max-height:180px;overflow:auto"></div></div></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
           <div class="field"><label>Quantity</label><input id="dmQty" type="number" value="100" /></div>
+          <div class="field"><label>Unit</label><input id="dmUnit" placeholder="bottle / case" /></div>
           <div class="field"><label>Target price</label><input id="dmTarget" type="number" step="0.01" /></div>
+          <div class="field"><label>Packaging requirement</label><input id="dmPack" placeholder="retail, tester, gift set…" /></div>
+          <div class="field"><label>Delivery basis</label><input id="dmBasis" placeholder="FOB, DDP, ex-works…" /></div>
+          <div class="field"><label>Destination</label><input id="dmDest" placeholder="US market / territory" /></div>
+          <div class="field"><label>Owner</label><input id="dmOwner" placeholder="sales owner" /></div>
+          <div class="field"><label>Evidence link</label><input id="dmEvidence" placeholder="meeting note / email ref" /></div>
         </div>
         <button id="dmAdd" style="margin-top:12px">Add demand</button>
       </div>
@@ -1286,7 +1355,17 @@ routes.demands = async () => {
     const productId = $('[data-pp-id]', $('#view')).value;
     if (!productId) return toast('Pick a product', 'err');
     try {
-      await POST('/demands', { customerId: Number($('#dmCust').value), productId, quantity: Number($('#dmQty').value), targetPrice: Number($('#dmTarget').value) || null });
+      await POST('/demands', {
+        customerId: Number($('#dmCust').value), productId,
+        quantity: Number($('#dmQty').value),
+        unit: $('#dmUnit').value || null,
+        targetPrice: Number($('#dmTarget').value) || null,
+        packagingRequirement: $('#dmPack').value || null,
+        deliveryBasis: $('#dmBasis').value || null,
+        destination: $('#dmDest').value || null,
+        owner: $('#dmOwner').value || null,
+        evidenceLink: $('#dmEvidence').value || null,
+      });
       toast('Demand added', 'ok'); render();
     } catch (e) { toast(e.message, 'err'); }
   });

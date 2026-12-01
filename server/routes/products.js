@@ -46,6 +46,61 @@ router.get('/products/:id/compare', (req, res) => {
   res.json({ product, ...result });
 });
 
+// Alias management (staff brief §6): internal SKU / barcode aliases resolve to
+// the same product. Analysts can add or remove aliases; every change is audited.
+router.get('/products/:id/aliases', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid product id' });
+  const product = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
+  if (!product) return res.status(404).json({ error: 'product not found' });
+  const rows = db.prepare(
+    'SELECT id, product_id, alias_type, alias_value, packaging_level, units_per_case, source, verified, created_at FROM product_aliases WHERE product_id = ? ORDER BY id'
+  ).all(id);
+  res.json(rows);
+});
+
+router.post('/products/:id/aliases', auth.requireRole('analyst'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid product id' });
+  const product = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
+  if (!product) return res.status(404).json({ error: 'product not found' });
+  const b = req.body || {};
+  const aliasType = String(b.aliasType || '').trim();
+  const aliasValue = String(b.aliasValue || '').trim();
+  const allowedTypes = new Set(['gtin', 'case_gtin', 'sku', 'text']);
+  if (!allowedTypes.has(aliasType)) return res.status(400).json({ error: 'aliasType must be gtin, case_gtin, sku or text' });
+  if (!aliasValue) return res.status(400).json({ error: 'aliasValue is required' });
+  const packagingLevel = b.packagingLevel ? String(b.packagingLevel).trim() : null;
+  const unitsPerCase = b.unitsPerCase === undefined || b.unitsPerCase === null || b.unitsPerCase === ''
+    ? null : Number(b.unitsPerCase);
+  if (unitsPerCase !== null && (!Number.isFinite(unitsPerCase) || unitsPerCase <= 0)) {
+    return res.status(400).json({ error: 'unitsPerCase must be a positive number' });
+  }
+  const verified = b.verified === true || b.verified === 1 || b.verified === '1' ? 1 : 0;
+  try {
+    const info = db.prepare(
+      `INSERT INTO product_aliases (product_id, alias_type, alias_value, packaging_level, units_per_case, source, verified)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, aliasType, aliasValue, packagingLevel, unitsPerCase, 'manual', verified);
+    audit(req.user.username, 'add-alias', 'product', id, `${aliasType}:${aliasValue}`);
+    res.status(201).json({ id: Number(info.lastInsertRowid), productId: id, aliasType, aliasValue, packagingLevel, unitsPerCase, verified });
+  } catch (e) {
+    if (/UNIQUE/i.test(e.message)) return res.status(409).json({ error: 'alias already exists for this product' });
+    throw e;
+  }
+});
+
+router.delete('/products/:id/aliases/:aliasId', auth.requireRole('analyst'), (req, res) => {
+  const id = Number(req.params.id);
+  const aliasId = Number(req.params.aliasId);
+  if (!Number.isInteger(id) || !Number.isInteger(aliasId)) return res.status(400).json({ error: 'invalid id' });
+  const row = db.prepare('SELECT id FROM product_aliases WHERE id = ? AND product_id = ?').get(aliasId, id);
+  if (!row) return res.status(404).json({ error: 'alias not found' });
+  db.prepare('DELETE FROM product_aliases WHERE id = ?').run(aliasId);
+  audit(req.user.username, 'remove-alias', 'product', id, `alias ${aliasId}`);
+  res.json({ ok: true });
+});
+
 // Quick "find cheapest" by barcode.
 router.get('/compare', (req, res) => {
   const raw = req.query.gtin;

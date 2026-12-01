@@ -51,6 +51,32 @@ function addAlias(productId, aliasType, aliasValue, opts = {}) {
 }
 
 // Resolve (or create) the product for an offer. Returns { productId, created, reason }.
+// Post-barcode identity check required by the staff brief: a shared GTIN does
+// not prove identical packaging, condition or size. Returns the list of fields
+// that disagree so the caller can route the offer to the exception queue.
+function validateIdentity(offer, product) {
+  const mismatches = [];
+  if (!offer || !product) return { ok: true, mismatches };
+  if (offer.size_ml != null && product.size_ml != null &&
+      Number(offer.size_ml) !== Number(product.size_ml)) {
+    mismatches.push('size_ml (' + offer.size_ml + ' vs ' + product.size_ml + ')');
+  }
+  if (offer.category && product.category &&
+      String(offer.category).trim().toLowerCase() !== String(product.category).trim().toLowerCase()) {
+    mismatches.push('category (' + offer.category + ' vs ' + product.category + ')');
+  }
+  if (offer.case_gtin_canonical && product.id) {
+    const alias = db.prepare(
+      'SELECT units_per_case FROM product_aliases WHERE product_id = ? AND alias_type = ? AND alias_value = ?'
+    ).get(product.id, 'case_gtin', offer.case_gtin_canonical);
+    if (alias && alias.units_per_case != null && offer.units_per_case != null &&
+        Number(alias.units_per_case) !== Number(offer.units_per_case)) {
+      mismatches.push('units_per_case (' + offer.units_per_case + ' vs ' + alias.units_per_case + ')');
+    }
+  }
+  return { ok: mismatches.length === 0, mismatches };
+}
+
 function resolveForOffer(offer) {
   const canonical = offer.gtin_canonical;
   if (!canonical || !offer.gtin_valid) {
@@ -95,4 +121,4 @@ function resolveForOffer(offer) {
   return { productId, created: true, reason: 'new-product' };
 }
 
-module.exports = { findProductByCanonical, findProductByAlias, createProduct, addAlias, resolveForOffer };
+module.exports = { findProductByCanonical, findProductByAlias, createProduct, addAlias, resolveForOffer, validateIdentity };

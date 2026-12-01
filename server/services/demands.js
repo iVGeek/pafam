@@ -17,8 +17,11 @@ const { db, audit } = require('../db');
 const LOCKED_STATUSES = ['won', 'quoted'];
 
 const REVISEABLE_FIELDS = [
-  'quantity', 'target_price', 'currency', 'needed_by', 'notes',
-  'expiry_date', 'status', 'approved',
+  'quantity', 'unit', 'target_price', 'currency', 'needed_by', 'notes',
+  'expiry_date', 'status', 'approved', 'packaging_requirement', 'substitutes',
+  'delivery_basis', 'destination', 'payment_terms', 'evidence_link', 'meeting_date',
+  'owner', 'last_reconfirmation', 'requirement_type', 'extraction_confidence',
+  'match_confidence',
 ];
 
 function get(demandId) {
@@ -59,11 +62,13 @@ function revise(demandId, changes, actor) {
   if (unknown.length) return { error: `cannot revise: ${unknown.join(', ')}` };
 
   // Build the new version from the old one plus the changes.
+  const pick = (field, changesKey) => (changes[changesKey] !== undefined ? changes[changesKey] : current[field]);
   const next = {
     customer_id: current.customer_id,
     product_id: current.product_id,
     status: changes.status !== undefined ? changes.status : current.status,
     quantity: changes.quantity !== undefined ? Number(changes.quantity) : current.quantity,
+    unit: pick('unit', 'unit'),
     target_price: changes.target_price !== undefined
       ? (changes.target_price === null ? null : Number(changes.target_price)) : current.target_price,
     currency: changes.currency || current.currency,
@@ -72,16 +77,33 @@ function revise(demandId, changes, actor) {
     approved: changes.approved !== undefined ? (changes.approved ? 1 : 0) : current.approved,
     expiry_date: changes.expiry_date !== undefined ? changes.expiry_date : current.expiry_date,
     notes: changes.notes !== undefined ? changes.notes : current.notes,
+    packaging_requirement: pick('packaging_requirement', 'packaging_requirement'),
+    substitutes: pick('substitutes', 'substitutes'),
+    delivery_basis: pick('delivery_basis', 'delivery_basis'),
+    destination: pick('destination', 'destination'),
+    payment_terms: pick('payment_terms', 'payment_terms'),
+    evidence_link: pick('evidence_link', 'evidence_link'),
+    meeting_date: pick('meeting_date', 'meeting_date'),
+    owner: pick('owner', 'owner'),
+    last_reconfirmation: pick('last_reconfirmation', 'last_reconfirmation'),
+    requirement_type: pick('requirement_type', 'requirement_type'),
+    extraction_confidence: changes.extraction_confidence !== undefined ? changes.extraction_confidence : current.extraction_confidence,
+    match_confidence: changes.match_confidence !== undefined ? changes.match_confidence : current.match_confidence,
   };
 
   const info = db.prepare(
-    `INSERT INTO demands(customer_id, product_id, status, quantity, target_price, currency,
-                         needed_by, source, approved, expiry_date, notes, supersedes_demand_id)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+    `INSERT INTO demands(customer_id, product_id, status, quantity, unit, target_price, currency,
+                          needed_by, source, approved, expiry_date, notes, supersedes_demand_id,
+                          packaging_requirement, substitutes, delivery_basis, destination,
+                          payment_terms, evidence_link, meeting_date, owner, last_reconfirmation,
+                          requirement_type, extraction_confidence, match_confidence)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   ).run(
-    next.customer_id, next.product_id, next.status, next.quantity, next.target_price,
-    next.currency, next.needed_by, next.source, next.approved, next.expiry_date,
-    next.notes, current.id
+    next.customer_id, next.product_id, next.status, next.quantity, next.unit, next.target_price,
+    next.currency, next.needed_by, next.source, next.approved, next.expiry_date, next.notes,
+    current.id, next.packaging_requirement, next.substitutes, next.delivery_basis, next.destination,
+    next.payment_terms, next.evidence_link, next.meeting_date, next.owner, next.last_reconfirmation,
+    next.requirement_type, next.extraction_confidence, next.match_confidence
   );
   const newId = Number(info.lastInsertRowid);
 

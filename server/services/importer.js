@@ -137,7 +137,26 @@ expiry_date, notes, cap_type, refillable, product_id, status, units_per_case_sou
       ? 'case'
       : (supplier.defaultBasis || 'unit');
 
-    const hasException = isBlank || isInvalid || isDuplicate || price === null;
+    // Post-barcode identity check (staff brief §6): a shared GTIN does not
+    // prove identical size/category/case conversion. Route mismatches to the
+    // exception queue instead of merging silently.
+    let identityMismatch = false;
+    let identityMismatches = [];
+    if (productId) {
+      const product = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+      const identity = matcher.validateIdentity({
+        size_ml: o.sizeMl,
+        category: o.category,
+        case_gtin_canonical: caseG.valid ? caseG.canonical14 : null,
+        units_per_case: unitsPerCase,
+      }, product);
+      if (!identity.ok) {
+        identityMismatch = true;
+        identityMismatches = identity.mismatches;
+      }
+    }
+
+    const hasException = isBlank || isInvalid || isDuplicate || price === null || identityMismatch;
     const status = hasException ? 'exception' : (productId ? 'matched' : 'new');
 
     const info = insertOffer.run(
@@ -198,6 +217,9 @@ expiry_date, notes, cap_type, refillable, product_id, status, units_per_case_sou
     } else if (isDuplicate) {
       counters.duplicates++;
       insertException.run(uploadId, offerId, 'duplicate', `Row ${o.sourceRow}: GTIN ${canonical} appears more than once in this file`);
+    } else if (identityMismatch) {
+      insertException.run(uploadId, offerId, 'identity_mismatch',
+        `Row ${o.sourceRow}: product identity differs from matched product (${identityMismatches.join('; ')})`);
     }
     if (price === null) {
       insertException.run(uploadId, offerId, 'no_price', `Row ${o.sourceRow}: no price found`);
