@@ -470,6 +470,20 @@ button.ghost {
 }
 
 /* ==========================================================================
+   Layout safety: prevent horizontal overflow and overlapping panels
+   ========================================================================== */
+html, body { overflow-x: hidden; }
+.layout { min-width: 0; }
+.main { min-width: 0; overflow: visible; }
+.topbar { flex-wrap: wrap; }
+.searchbar { min-width: 0; flex: 1 1 240px; }
+.row { min-width: 0; }
+.grid, .bento, .split, .settings-layout, .ai-layout { min-width: 0; }
+.panel, .card, .ai-side, .ai-main, .modal { min-width: 0; }
+img, svg, table, pre, code { max-width: 100%; }
+.table-wrap { max-width: 100%; }
+
+/* ==========================================================================
    Bento grid layout
    ========================================================================== */
 .bento {
