@@ -154,7 +154,17 @@ function computeLanded(offer, supplier, opts) {
   else { const r = resolveInput(sup.insurance_pct, s.default_insurance_pct); addComponent('insurance', purchaseUSD * r.value / 100, r.source, r.provided); }
 
   if (!buyerPaidDuty) components.duty = { value: 0, source: 'included', provided: true };
-  else { const r = resolveInput(sup.duty_pct, s.default_duty_pct); addComponent('duty', purchaseUSD * r.value / 100, r.source, r.provided); }
+  else {
+    const r = resolveInput(sup.duty_pct, s.default_duty_pct);
+    // Broker-confirmed duty (brief section 8): an assumed/unconfirmed duty
+    // rate makes the landed cost incomplete rather than silently zero.
+    let provided = r.provided;
+    if (r.provided && r.value > 0 && !sup.duty_confirmed_by) {
+      provided = false;
+      flags.push('duty-unconfirmed');
+    }
+    addComponent('duty', purchaseUSD * r.value / 100, r.source, provided);
+  }
 
   // Destination charges — always buyer-paid.
   { const r = resolveInput(sup.brokerage_per_unit, s.default_brokerage); addComponent('brokerage', r.value, r.source, r.provided); }

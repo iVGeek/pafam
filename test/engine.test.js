@@ -297,7 +297,7 @@ test('import: a detected tier price reaches tiers_json and changes landed cost',
 
 test('landed cost: EXW buyer pays every component', () => {
   const offer = { id: 1, supplier_code: 'S', price: 10, price_basis: 'unit', price_type: 'cost', currency: 'EUR', incoterm: 'EXW' };
-  const supplier = { freight_per_unit: 0.5, insurance_pct: 2, duty_pct: 5, brokerage_per_unit: 0.1, handling_per_unit: 0.05, other_tax_pct: 0 };
+  const supplier = { freight_per_unit: 0.5, insurance_pct: 2, duty_pct: 5, duty_confirmed_by: 'broker', brokerage_per_unit: 0.1, handling_per_unit: 0.05, other_tax_pct: 0 };
   const r = computeLanded(offer, supplier, { quantity: 1, destination: 'US', baseCurrency: 'USD', fxRate: 1.1, settings: {} });
   assert.equal(r.purchaseUSD, 11);
   assert.equal(r.components.freight.value, 0.5);
@@ -310,7 +310,7 @@ test('landed cost: EXW buyer pays every component', () => {
 
 test('landed cost: CIF/DDP already include seller-paid legs', () => {
   const offer = { id: 2, supplier_code: 'S', price: 10, price_basis: 'unit', price_type: 'cost', currency: 'EUR', incoterm: 'CIF' };
-  const supplier = { freight_per_unit: 0.5, insurance_pct: 2, duty_pct: 5, brokerage_per_unit: 0.1, handling_per_unit: 0.05 };
+  const supplier = { freight_per_unit: 0.5, insurance_pct: 2, duty_pct: 5, duty_confirmed_by: 'broker', brokerage_per_unit: 0.1, handling_per_unit: 0.05 };
   const cif = computeLanded(offer, supplier, { quantity: 1, baseCurrency: 'USD', fxRate: 1.1, settings: {} });
   assert.equal(cif.components.freight.source, 'included');
   assert.equal(cif.components.insurance.source, 'included');
