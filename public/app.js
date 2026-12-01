@@ -791,13 +791,19 @@ async function initAssistant() {
   document.body.appendChild(btn);
   document.body.appendChild(panel);
   $('#chatAttachBtn').innerHTML = icon('paperclip', 17);
+  const syncChatBodyClass = () => {
+    document.body.classList.toggle('chat-open', !panel.classList.contains('hidden'));
+    document.body.classList.toggle('chat-expanded', panel.classList.contains('expanded'));
+  };
   btn.addEventListener('click', () => {
     panel.classList.toggle('hidden');
+    syncChatBodyClass();
     if (!panel.classList.contains('hidden')) $('#chatInput').focus();
   });
-  $('#chatClose').addEventListener('click', () => panel.classList.add('hidden'));
+  $('#chatClose').addEventListener('click', () => { panel.classList.add('hidden'); syncChatBodyClass(); });
   $('#chatExpand').addEventListener('click', () => {
     panel.classList.toggle('expanded');
+    syncChatBodyClass();
     const input = $('#chatInput');
     if (input) input.focus();
   });
