@@ -37,8 +37,9 @@ routes.dashboard = async () => {
       <div class="small num" style="width:50px">${v}</div>
     </div>`).join('');
 
+  const bentoSpans = ['bento-2', '', '', '', '', '', 'bento-2', 'bento-2'];
   $('#view').innerHTML = `
-    <div class="grid cards">${cards.map((c) => `<div class="card clickable" data-goto="${c[3]}" role="button" tabindex="0" title="Open ${esc(c[0])}"><div class="k">${esc(c[0])}</div><div class="v">${esc(c[1])}</div><div class="s">${esc(c[2])}</div><div class="go">Open →</div></div>`).join('')}</div>
+    <div class="bento">${cards.map((c, i) => `<div class="card clickable ${bentoSpans[i] || ''}" data-goto="${c[3]}" role="button" tabindex="0" title="Open ${esc(c[0])}"><div class="k">${esc(c[0])}</div><div class="v">${esc(c[1])}</div><div class="s">${esc(c[2])}</div><div class="go">Open →</div></div>`).join('')}</div>
     <div class="split" style="margin-top:16px">
       <div>
         <div class="panel">

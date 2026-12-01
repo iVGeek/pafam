@@ -468,3 +468,20 @@ button.ghost {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ==========================================================================
+   Bento grid layout
+   ========================================================================== */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(132px, auto);
+  gap: 16px;
+}
+.bento > * { min-width: 0; }
+.bento .bento-2 { grid-column: span 2; }
+.bento .bento-2r { grid-row: span 2; }
+.bento .bento-2x2 { grid-column: span 2; grid-row: span 2; }
+.bento .card { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+@media (max-width: 1000px) { .bento { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .bento { grid-template-columns: 1fr; } .bento .bento-2, .bento .bento-2x2 { grid-column: span 1; } }
