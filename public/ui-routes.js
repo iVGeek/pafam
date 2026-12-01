@@ -160,7 +160,7 @@ routes.offers = async () => {
     </div>
     <div class="panel">
       <div class="row" style="margin-bottom:12px">
-        <input id="ofQ" placeholder="Search description / barcode / SKU" value="${esc(params.q || '')}" style="min-width:260px" />
+        <input id="ofQ" placeholder="Search description / barcode / SKU" value="${esc(params.q || '')}" style="min-width:min(100%,260px)" />
         <select id="ofSupplier"><option value="">All suppliers</option>${supOpts}</select>
         <select id="ofStatus"><option value="">All status</option>${['matched', 'exception', 'new'].map((s) => `<option ${params.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
         <select id="ofApproval"><option value="">All approvals</option>${['review', 'approved', 'rejected', 'expired'].map((s) => `<option ${params.approval === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
@@ -231,7 +231,7 @@ routes.products = async () => {
   $('#view').innerHTML = `
     <div class="panel">
       <div class="row" style="margin-bottom:12px">
-        <input id="pdQ" placeholder="Search product / barcode / category" value="${esc(q)}" style="min-width:280px" />
+        <input id="pdQ" placeholder="Search product / barcode / category" value="${esc(q)}" style="min-width:min(100%,280px)" />
         <label class="row small"><input type="checkbox" id="pdMulti" ${multi ? 'checked' : ''} style="width:auto" /> Only multi-supplier</label>
         <button id="pdGo" class="sm">Search</button>
         <span class="spacer"></span>
@@ -297,7 +297,7 @@ routes.exceptions = async () => {
         <span class="muted small">${rows.length} shown</span>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th style="width:32px"><input type="checkbox" id="exAll" style="width:auto" aria-label="Select all on page" /></th><th>Type</th><th>Supplier</th><th>Source file</th><th>Row</th><th>Barcode</th><th>Detail</th><th>Resolution</th><th></th></tr></thead>
+        <thead><tr><th style="width:100%;min-width:0"><input type="checkbox" id="exAll" style="width:auto" aria-label="Select all on page" /></th><th>Type</th><th>Supplier</th><th>Source file</th><th>Row</th><th>Barcode</th><th>Detail</th><th>Resolution</th><th></th></tr></thead>
         <tbody>${rows.map((e) => `
           <tr>
             <td>${e.resolved ? '' : `<input type="checkbox" data-ex="${e.id}" style="width:auto" aria-label="Select exception ${e.id}" />`}</td>
@@ -339,7 +339,7 @@ routes.compare = async () => {
   $('#view').innerHTML = `
     <div class="panel">
       <h2>Look up by barcode</h2>
-      <div class="row"><input id="cmpGtin" placeholder="Scan or type EAN / UPC / GTIN" style="min-width:280px" class="mono" />
+      <div class="row"><input id="cmpGtin" placeholder="Scan or type EAN / UPC / GTIN" style="min-width:min(100%,280px)" class="mono" />
       <button id="cmpGo">Find cheapest</button></div>
       <div id="cmpOut" style="margin-top:16px"></div>
     </div>`;
@@ -502,9 +502,9 @@ routes.lowest = async () => {
           <input type="hidden" data-pp-id />
           <div data-pp-results style="margin-top:6px"></div>
         </div>
-        <div><label class="small muted">Quantity</label><input id="lqQty" type="number" min="1" value="12" style="width:100px" /></div>
-        <div><label class="small muted">Destination</label><input id="lqDest" value="${esc(dest)}" style="width:80px" /></div>
-        <div><label class="small muted">Base currency</label><input id="lqBase" value="${esc(base)}" style="width:80px" /></div>
+        <div><label class="small muted">Quantity</label><input id="lqQty" type="number" min="1" value="12" style="width:100%;min-width:0" /></div>
+        <div><label class="small muted">Destination</label><input id="lqDest" value="${esc(dest)}" style="width:100%;min-width:0" /></div>
+        <div><label class="small muted">Base currency</label><input id="lqBase" value="${esc(base)}" style="width:100%;min-width:0" /></div>
         <button id="lqGo" style="margin-top:16px">Find lowest</button>
       </div>
     </div>
@@ -670,7 +670,7 @@ routes.builder = async () => {
         </div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
           <div class="field"><label>Cost price / bottle</label><input id="obCost" type="number" step="0.01" placeholder="0.00" /></div>
-          <div class="field"><label>Cost currency</label><input id="obCur" value="${esc(base)}" style="width:80px" /></div>
+          <div class="field"><label>Cost currency</label><input id="obCur" value="${esc(base)}" style="width:100%;min-width:0" /></div>
           <div class="field"><label>FX rate <span class="muted small">1 cost = ? ${esc(base)}</span></label><input id="obFx" type="number" step="0.0001" placeholder="auto" /></div>
           <div class="field"><label>Freight / bottle</label><input id="obFreight" type="number" step="0.01" placeholder="0" /></div>
           <div class="field"><label>Duty %</label><input id="obDuty" type="number" step="0.01" placeholder="0" /></div>
@@ -911,9 +911,9 @@ routes.placements = async () => {
         ${plLines.map((l, i) => { const c = plCalc(l); return `<tr>
           <td>${esc((l.description || '').slice(0, 46))}${l.warn ? `<div class="muted small">${esc(l.warn)}</div>` : ''}<div class="muted small mono">${esc(l.barcode || '')}</div></td>
           <td class="num">${num(c.upc)}</td>
-          <td class="num"><input data-i="${i}" data-f="boxes" type="number" min="0" step="1" value="${c.boxes}" style="width:72px" /></td>
+          <td class="num"><input data-i="${i}" data-f="boxes" type="number" min="0" step="1" value="${c.boxes}" style="width:100%;min-width:0" /></td>
           <td class="num" data-units="${i}">${num(c.units)}</td>
-          <td class="num"><input data-i="${i}" data-f="unitCost" type="number" step="0.0001" value="${c.cost != null ? c.cost : ''}" style="width:92px" /></td>
+          <td class="num"><input data-i="${i}" data-f="unitCost" type="number" step="0.0001" value="${c.cost != null ? c.cost : ''}" style="width:100%;min-width:0" /></td>
           <td class="num" data-total="${i}">${money(c.total, cur)}</td>
           <td><button class="ghost sm" data-del="${i}" type="button" aria-label="Remove">&#10005;</button></td>
         </tr>`; }).join('')}
@@ -1094,7 +1094,7 @@ function openPfi(id, ref) {
       const d = await GET(`/placements/${id}/pfi`).catch(() => ({ rows: [] }));
       const rows = d.rows || [];
       hist.innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>When</th><th>File</th><th class="num">PFI total</th><th class="num">Variance</th><th>Changes</th><th>PDF</th><th></th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td class="small">${esc((r.created_at || '').slice(0, 16))}</td><td class="small">${esc(r.filename || '')}</td><td class="num">${r.pfi_total != null ? money(r.pfi_total, r.currency) : '—'}</td><td class="num">${r.variance_total != null ? money(r.variance_total, r.currency) : '—'}</td><td class="small">matched ${num(r.lines_matched)}, changed ${num(r.lines_changed)}</td><td><input type="file" accept=".pdf" data-attach="${r.id}" style="width:150px" />${r.attachment_name ? `<a class="btn sm" href="/api/pfi/${r.id}/attachment" style="margin-left:6px">PDF</a>` : ''}</td><td><button class="ghost sm" data-pfi-attach="${r.id}">Attach</button><button class="ghost sm" data-pfi-del="${r.id}">&#10005;</button></td></tr>`).join('')}</div>` : '<div class="muted small">No comparisons recorded yet.</div>';
+        ${rows.map((r) => `<tr><td class="small">${esc((r.created_at || '').slice(0, 16))}</td><td class="small">${esc(r.filename || '')}</td><td class="num">${r.pfi_total != null ? money(r.pfi_total, r.currency) : '—'}</td><td class="num">${r.variance_total != null ? money(r.variance_total, r.currency) : '—'}</td><td class="small">matched ${num(r.lines_matched)}, changed ${num(r.lines_changed)}</td><td><input type="file" accept=".pdf" data-attach="${r.id}" style="width:100%;min-width:0" />${r.attachment_name ? `<a class="btn sm" href="/api/pfi/${r.id}/attachment" style="margin-left:6px">PDF</a>` : ''}</td><td><button class="ghost sm" data-pfi-attach="${r.id}">Attach</button><button class="ghost sm" data-pfi-del="${r.id}">&#10005;</button></td></tr>`).join('')}</div>` : '<div class="muted small">No comparisons recorded yet.</div>';
       $$('[data-pfi-attach]', hist).forEach((b) => b.addEventListener('click', async () => {
         const inp = hist.querySelector(`input[data-attach="${b.dataset.pfiAttach}"]`);
         const f = inp && inp.files[0];
@@ -1434,20 +1434,20 @@ routes.suppliers = async () => {
     <tbody>${rows.map((s) => `
       <tr data-code="${esc(s.code)}">
         <td class="mono">${esc(s.code)}</td>
-        <td><input data-f="name" value="${esc(s.name)}" style="width:120px" /></td>
-        <td><input data-f="currency" value="${esc(s.currency)}" style="width:60px" /></td>
+        <td><input data-f="name" value="${esc(s.name)}" style="width:100%;min-width:0" /></td>
+        <td><input data-f="currency" value="${esc(s.currency)}" style="width:100%;min-width:0" /></td>
         <td><select data-f="price_type"><option value="cost" ${s.price_type === 'cost' ? 'selected' : ''}>cost</option><option value="rrp" ${s.price_type === 'rrp' ? 'selected' : ''}>rrp</option></select></td>
-        <td class="num"><input data-f="default_discount_pct" type="number" value="${s.default_discount_pct || 0}" style="width:70px" /></td>
-        <td><input data-f="incoterm" value="${esc(s.incoterm || '')}" style="width:80px" /></td>
-        <td><input data-f="stock_country" value="${esc(s.stock_country || '')}" style="width:56px" /></td>
-        <td><input data-f="originCountry" value="${esc(s.origin_country || '')}" style="width:56px" /></td>
-        <td class="num"><input data-f="dutyPct" type="number" step="0.01" value="${s.duty_pct ?? ''}" style="width:64px" /></td>
-        <td class="num"><input data-f="freightPerUnit" type="number" step="0.01" value="${s.freight_per_unit ?? ''}" style="width:64px" /></td>
-        <td class="num"><input data-f="insurancePct" type="number" step="0.01" value="${s.insurance_pct ?? ''}" style="width:56px" /></td>
-        <td class="num"><input data-f="brokeragePerUnit" type="number" step="0.01" value="${s.brokerage_per_unit ?? ''}" style="width:56px" /></td>
-        <td class="num"><input data-f="handlingPerUnit" type="number" step="0.01" value="${s.handling_per_unit ?? ''}" style="width:56px" /></td>
-        <td class="num"><input data-f="otherTaxPct" type="number" step="0.01" value="${s.other_tax_pct ?? ''}" style="width:64px" /></td>
-        <td class="num"><input data-f="recoverableTaxPct" type="number" step="0.01" value="${s.recoverable_tax_pct ?? ''}" style="width:64px" /></td>
+        <td class="num"><input data-f="default_discount_pct" type="number" value="${s.default_discount_pct || 0}" style="width:100%;min-width:0" /></td>
+        <td><input data-f="incoterm" value="${esc(s.incoterm || '')}" style="width:100%;min-width:0" /></td>
+        <td><input data-f="stock_country" value="${esc(s.stock_country || '')}" style="width:100%;min-width:0" /></td>
+        <td><input data-f="originCountry" value="${esc(s.origin_country || '')}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="dutyPct" type="number" step="0.01" value="${s.duty_pct ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="freightPerUnit" type="number" step="0.01" value="${s.freight_per_unit ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="insurancePct" type="number" step="0.01" value="${s.insurance_pct ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="brokeragePerUnit" type="number" step="0.01" value="${s.brokerage_per_unit ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="handlingPerUnit" type="number" step="0.01" value="${s.handling_per_unit ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="otherTaxPct" type="number" step="0.01" value="${s.other_tax_pct ?? ''}" style="width:100%;min-width:0" /></td>
+        <td class="num"><input data-f="recoverableTaxPct" type="number" step="0.01" value="${s.recoverable_tax_pct ?? ''}" style="width:100%;min-width:0" /></td>
         <td><button class="sm" data-save="${esc(s.code)}">Save</button></td>
       </tr>`).join('')}
     </tbody></table></div>
@@ -1531,7 +1531,7 @@ routes.acceptance = async () => {
       <td class="mono">${c.id}</td>
       <td>${esc(c.title)}</td>
       <td><span class="badge ${met ? 'good' : 'warn'}">${met ? 'met' : 'unproven'}</span></td>
-      <td><input data-crit="${c.id}" value="${esc(c.evidence)}" placeholder="Evidence pack reference, e.g. Evidence pack v3 / Q8 / signed" style="min-width:300px" /></td>
+      <td><input data-crit="${c.id}" value="${esc(c.evidence)}" placeholder="Evidence pack reference, e.g. Evidence pack v3 / Q8 / signed" style="min-width:min(100%,300px)" /></td>
       <td><button class="sm" data-critsave="${c.id}">Save</button> <button class="sm ghost" data-critclear="${c.id}">Clear</button></td>
     </tr>`;
   }).join('');
@@ -1552,7 +1552,7 @@ routes.acceptance = async () => {
       <h3>Data mode</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button class="ghost" id="accDemo">Mark as demo / synthetic</button>
-        <input id="accConfirm" placeholder="Type REAL CLIENT DATA to certify" style="min-width:240px" />
+        <input id="accConfirm" placeholder="Type REAL CLIENT DATA to certify" style="min-width:min(100%,240px)" />
         <button id="accReal">Mark as REAL client data</button>
       </div>
       <div class="small muted" style="margin-top:8px">Switching to real requires the exact confirmation text. Both changes are audited.</div>
@@ -1795,9 +1795,9 @@ routes.alerts = async () => {
       <tbody>${thr.rows.map(t=>`<tr><td>${esc(t.scope_type)}</td><td class="mono">${esc(t.scope_key || '(global)')}</td><td class="num">${t.price_change_pct ?? '—'}</td><td class="num">${t.low_stock ?? '—'}</td><td>${t.enabled===0?'<span class="badge muted">off</span>':'<button class="sm ghost" data-thdel="'+t.id+'">Remove</button>'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No overrides — global settings apply.</td></tr>'}</tbody></table></div>
       <div class="row" style="margin-top:10px">
         <select id="thScope"><option value="brand">brand</option><option value="sky">sku (product id)</option><option value="supplier">supplier</option><option value="global">global</option></select>
-        <input id="thKey" placeholder="brand / sku id / supplier (blank for global)" style="min-width:200px" />
-        <input id="thPrice" placeholder="price move %" type="number" style="width:110px" />
-        <input id="thLow" placeholder="low stock" type="number" style="width:110px" />
+        <input id="thKey" placeholder="brand / sku id / supplier (blank for global)" style="min-width:min(100%,200px)" />
+        <input id="thPrice" placeholder="price move %" type="number" style="width:100%;min-width:0" />
+        <input id="thLow" placeholder="low stock" type="number" style="width:100%;min-width:0" />
         <button id="thSave">Add / update</button>
       </div>
     </div>` : '';
@@ -1918,7 +1918,7 @@ routes.orders = async () => {
             <td>${esc(o.customer_name || '')}</td>
             <td class="small">${esc((o.display_name || '').slice(0, 26))}</td>
             <td class="mono small">${esc(o.supplier_code || '')}</td>
-            <td><select data-status="${o.id}" ${canEdit ? '' : 'disabled'} style="width:110px">${['draft','placed','received','shipped','delivered','closed','cancelled'].map((s) => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+            <td><select data-status="${o.id}" ${canEdit ? '' : 'disabled'} style="width:100%;min-width:0">${['draft','placed','received','shipped','delivered','closed','cancelled'].map((s) => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
             <td class="num">${num(o.quantity)}</td>
             <td class="num">${marginCell}</td>
             <td class="num">${realCell}</td>
@@ -2424,7 +2424,7 @@ routes.users = async () => {
       <tbody>${pending.map((u) => `
         <tr data-id="${u.id}">
           <td class="mono">${esc(u.username)}</td>
-          <td><input data-f="display_name" value="${esc(u.display_name || '')}" style="width:130px" /></td>
+          <td><input data-f="display_name" value="${esc(u.display_name || '')}" style="width:100%;min-width:0" /></td>
           <td class="small">${esc(u.email || '')}</td>
           <td><select data-f="role">${['viewer', 'analyst', 'buyer', 'admin'].map((r) => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
           <td><input type="checkbox" data-f="active" ${u.active ? 'checked' : ''} /></td>
@@ -2439,7 +2439,7 @@ routes.users = async () => {
         <tbody>${users.map((u) => `
           <tr data-id="${u.id}">
             <td class="mono">${esc(u.username)}</td>
-            <td><input data-f="display_name" value="${esc(u.display_name || '')}" style="width:130px" /></td>
+            <td><input data-f="display_name" value="${esc(u.display_name || '')}" style="width:100%;min-width:0" /></td>
             <td><select data-f="role">${['viewer', 'analyst', 'buyer', 'admin'].map((r) => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
             <td><input type="checkbox" data-f="active" ${u.active ? 'checked' : ''} /></td>
             <td class="small muted">${dt(u.last_login)}</td>
@@ -2480,3 +2480,4 @@ routes.users = async () => {
     });
   }));
 };
+
