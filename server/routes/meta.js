@@ -10,15 +10,24 @@ const auth = require('../services/auth');
 
 router.get('/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
-router.get('/dashboard', (req, res) => {
-  const opp = analytics.opportunities(15);
-  res.json({
+let _dashCache = { at: 0, data: null };
+function dashboardPayload() {
+  const now = Date.now();
+  if (_dashCache.data && (now - _dashCache.at) < 30000) return _dashCache.data;
+  const summary = analytics.dashboardSummary(15);
+  const data = {
     overview: analytics.overview(),
-    opportunities: opp.plausible,
-    reviewItems: opp.review,
+    opportunities: summary.opportunities.plausible,
+    reviewItems: summary.opportunities.review,
     supplierStats: analytics.supplierStats(),
-    wins: analytics.winsByType(),
-  });
+    wins: summary.wins,
+  };
+  _dashCache = { at: now, data };
+  return data;
+}
+
+router.get('/dashboard', (req, res) => {
+  res.json(dashboardPayload());
 });
 
 router.get('/suppliers', (req, res) => res.json(listSuppliers()));

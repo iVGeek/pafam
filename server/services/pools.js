@@ -26,10 +26,13 @@ function observedSupply(opts = {}) {
     `SELECT o.id, o.supplier_code, o.description, o.available_quantity, o.quantity_unit,
             o.stock_owner_id, o.unique_lot_ref, o.stock_country, o.stock_warehouse,
             o.last_confirmed_at, o.stock_confidence, o.valid_until, o.status,
+            o.permitted_destination, o.us_suitability,
             o.product_id, p.display_name, p.brand
        FROM offers o LEFT JOIN products p ON p.id = o.product_id
       WHERE o.available_quantity IS NOT NULL AND o.available_quantity > 0
-        AND o.status != 'ignored'`
+        AND o.status != 'ignored'
+        AND (o.valid_until IS NULL OR o.valid_until = '' OR o.valid_until >= date('now'))
+        AND (o.last_confirmed_at IS NULL OR o.last_confirmed_at = '' OR o.last_confirmed_at >= date('now', '-30 days'))`
   ).all();
 
   const pools = new Map();
@@ -41,6 +44,8 @@ function observedSupply(opts = {}) {
         pools.set(key, {
           owner: o.stock_owner_id, lot: o.unique_lot_ref,
           productId: o.product_id, product: o.display_name, brand: o.brand,
+          location: o.stock_country || o.stock_warehouse || null,
+          territory: o.permitted_destination || o.us_suitability || null,
           members: [], qtyMax: 0, qtyMin: Infinity, brokers: [],
           confirmedAt: null,
         });

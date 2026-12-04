@@ -645,6 +645,16 @@ function migrate() {
   // marked, never stored as a silent 1:1 "base" cost that trends would report
   // as a real movement.
   ensureColumn('price_history', 'fx_missing', 'INTEGER NOT NULL DEFAULT 0');
+
+  // Performance indexes for common filters (safe on existing DBs).
+  db.exec('CREATE INDEX IF NOT EXISTS idx_offers_status ON offers(status)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_offers_valid_until ON offers(valid_until)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_offers_last_confirmed ON offers(last_confirmed_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_demands_status ON demands(status)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_quotes_product ON quotes(product_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_quotes_customer ON quotes(customer_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_uploads_uploaded_at ON uploads(uploaded_at)');
 }
 
 function init() {

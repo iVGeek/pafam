@@ -134,6 +134,98 @@ function newBestSupplierAlerts(dedupeDays) {
   return created;
 }
 
+// Offers whose last stock confirmation is stale.
+function staleConfirmationAlerts(dedupeDays) {
+  const rows = db.prepare(
+    `SELECT o.id, o.supplier_code, o.gtin_canonical, o.last_confirmed_at, o.product_id, p.display_name
+     FROM offers o LEFT JOIN products p ON p.id = o.product_id
+     WHERE o.last_confirmed_at IS NOT NULL AND o.last_confirmed_at != ''
+       AND o.last_confirmed_at < date('now', '-30 days')
+       AND o.status != 'ignored'`
+  ).all();
+  let created = 0;
+  for (const o of rows) {
+    const ok = insertAlert({
+      type: 'stale_confirmation',
+      severity: 'warning',
+      title: `Stale stock confirmation - ${o.supplier_code}`,
+      detail: `${o.display_name || o.gtin_canonical || 'offer #' + o.id} last confirmed ${o.last_confirmed_at}.`,
+      productId: o.product_id,
+      supplierCode: o.supplier_code,
+      dedupeKey: `stale_confirmation:${o.id}`,
+    }, dedupeDays);
+    if (ok) created++;
+  }
+  return created;
+}
+
+// Inventory lots expiring within 30 days.
+function expiringLotAlerts(dedupeDays) {
+  const rows = db.prepare(
+    `SELECT id, product_id, lot_reference, expiry_date, warehouse FROM inventory_lots
+     WHERE expiry_date IS NOT NULL AND expiry_date != ''
+       AND expiry_date <= date('now', '+30 days')`
+  ).all();
+  let created = 0;
+  for (const l of rows) {
+    const ok = insertAlert({
+      type: 'expiring_lot',
+      severity: 'warning',
+      title: `Lot expiring ${l.expiry_date}`,
+      detail: `Lot ${l.lot_reference || l.id} (${l.warehouse || 'warehouse'}) expires ${l.expiry_date}.`,
+      productId: l.product_id,
+      dedupeKey: `expiring_lot:${l.id}`,
+    }, dedupeDays);
+    if (ok) created++;
+  }
+  return created;
+}
+
+// Orders with outstanding balance past the customer due date.
+function overdueCollectionAlerts(dedupeDays) {
+  const rows = db.prepare(
+    `SELECT id, ref, customer_id, customer_due_date, status FROM orders
+     WHERE customer_due_date IS NOT NULL AND customer_due_date != ''
+       AND customer_due_date < date('now')
+       AND status NOT IN ('paid','cancelled')`
+  ).all();
+  let created = 0;
+  for (const o of rows) {
+    const ok = insertAlert({
+      type: 'overdue_collection',
+      severity: 'warning',
+      title: `Overdue collection ${o.ref}`,
+      detail: `Order ${o.ref} was due ${o.customer_due_date} and is still ${o.status}.`,
+      dedupeKey: `overdue_collection:${o.id}`,
+    }, dedupeDays);
+    if (ok) created++;
+  }
+  return created;
+}
+
+// Demands expiring within 7 days.
+function expiringWishlistAlerts(dedupeDays) {
+  const rows = db.prepare(
+    `SELECT id, product_id, customer_id, expiry_date, status FROM demands
+     WHERE expiry_date IS NOT NULL AND expiry_date != ''
+       AND expiry_date <= date('now', '+7 days')
+       AND status IN ('wishlist','active request','quote')`
+  ).all();
+  let created = 0;
+  for (const d of rows) {
+    const ok = insertAlert({
+      type: 'expiring_wishlist',
+      severity: 'info',
+      title: `Demand expiring ${d.expiry_date}`,
+      detail: `Demand #${d.id} expires ${d.expiry_date}.`,
+      productId: d.product_id,
+      dedupeKey: `expiring_wishlist:${d.id}`,
+    }, dedupeDays);
+    if (ok) created++;
+  }
+  return created;
+}
+
 // Scan the catalogue and raise fresh alerts. Returns per-type counts.
 function generateAlerts(opts = {}) {
   const threshold = toInt(getSetting('price_change_alert_pct', '10'), 10);
@@ -145,10 +237,15 @@ function generateAlerts(opts = {}) {
     expired: expiredOfferAlerts(dedupeDays),
     lowStock: lowStockAlerts(lowStockThreshold, dedupeDays),
     newBest: newBestSupplierAlerts(dedupeDays),
+    staleConfirmation: staleConfirmationAlerts(dedupeDays),
+    expiringLot: expiringLotAlerts(dedupeDays),
+    overdueCollection: overdueCollectionAlerts(dedupeDays),
+    expiringWishlist: expiringWishlistAlerts(dedupeDays),
   };
-  result.created = result.priceChange + result.expired + result.lowStock + result.newBest;
+  result.created = result.priceChange + result.expired + result.lowStock + result.newBest
+    + result.staleConfirmation + result.expiringLot + result.overdueCollection + result.expiringWishlist;
   audit(opts.actor || 'system', 'alerts-refresh', 'alerts', null,
-    `${result.created} raised (price ${result.priceChange}, expired ${result.expired}, low-stock ${result.lowStock}, new-best ${result.newBest})`);
+    `${result.created} raised (price ${result.priceChange}, expired ${result.expired}, low-stock ${result.lowStock}, new-best ${result.newBest}, stale ${result.staleConfirmation}, expiring-lot ${result.expiringLot}, overdue ${result.overdueCollection}, expiring-wishlist ${result.expiringWishlist})`);
   return result;
 }
 
