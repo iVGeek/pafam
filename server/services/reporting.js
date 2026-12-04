@@ -261,6 +261,43 @@ function stockSheet() {
   };
 }
 
+function suppliersSheet() {
+  const rows = db.prepare('SELECT * FROM suppliers ORDER BY name').all();
+  return {
+    name: 'Suppliers',
+    rows,
+    columns: [
+      { title: 'Code', key: 'code', wch: 18 },
+      { title: 'Name', key: 'name', wch: 36 },
+      { title: 'Currency', key: 'currency', wch: 10 },
+      { title: 'Incoterm', key: 'incoterm', wch: 10 },
+      { title: 'Price type', key: 'price_type', wch: 10 },
+      { title: 'Payment terms', key: 'payment_terms', wch: 18 },
+      { title: 'Country', key: 'stock_country', wch: 14 },
+      { title: 'Active', value: (r) => (r.active ? 'Yes' : 'No'), wch: 8 },
+    ],
+  };
+}
+
+function customersSheet() {
+  const rows = db.prepare('SELECT * FROM customers ORDER BY name').all();
+  return {
+    name: 'Customers',
+    rows,
+    columns: [
+      { title: 'Code', key: 'code', wch: 16 },
+      { title: 'Name', key: 'name', wch: 32 },
+      { title: 'Company', key: 'company', wch: 28 },
+      { title: 'Region', key: 'region', wch: 16 },
+      { title: 'Currency', key: 'currency', wch: 10 },
+      { title: 'Payment terms', key: 'payment_terms', wch: 18 },
+      { title: 'Credit limit', key: 'credit_limit', wch: 12 },
+      { title: 'Contacts', key: 'contacts', wch: 40 },
+      { title: 'Active', value: (r) => (r.active ? 'Yes' : 'No'), wch: 8 },
+    ],
+  };
+}
+
 const BUILDERS = {
   opportunities: opportunitiesSheet,
   deals: dealsSheet,
@@ -269,6 +306,8 @@ const BUILDERS = {
   alerts: alertsSheet,
   gl: glSheet,
   stock: stockSheet,
+  suppliers: suppliersSheet,
+  customers: customersSheet,
 };
 
 function build(kind) {
