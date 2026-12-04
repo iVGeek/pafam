@@ -68,8 +68,12 @@ routes.dashboard = async () => {
 };
 
 routes.imports = async () => {
-  const uploads = await GET('/uploads');
-  const supOpts = state.suppliers.map((s) => `<option value="${esc(s.code)}">${esc(s.name)} (${esc(s.code)})</option>`).join('');
+  const [uploads, suppliers] = await Promise.all([
+    GET('/uploads'),
+    (state.suppliers && state.suppliers.length) ? Promise.resolve(state.suppliers) : GET('/suppliers').catch(() => []),
+  ]);
+  if (suppliers.length) state.suppliers = suppliers;
+  const supOpts = suppliers.map((s) => `<option value="${esc(s.code)}">${esc(s.name)} (${esc(s.code)})</option>`).join('');
   $('#view').innerHTML = `
     <div class="split">
       <div class="panel">
@@ -148,8 +152,13 @@ routes.offers = async () => {
   const params = state._offerFilter || (state._offerFilter = { limit: 40, offset: 0 });
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v !== '' && v != null) qs.set(k, v); });
-  const [data, cats] = await Promise.all([GET('/offers?' + qs.toString()), GET('/categories')]);
-  const supOpts = state.suppliers.map((s) => `<option value="${esc(s.code)}" ${params.supplier === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const [data, cats, suppliers] = await Promise.all([
+    GET('/offers?' + qs.toString()),
+    GET('/categories'),
+    (state.suppliers && state.suppliers.length) ? Promise.resolve(state.suppliers) : GET('/suppliers').catch(() => []),
+  ]);
+  if (suppliers.length) state.suppliers = suppliers;
+  const supOpts = suppliers.map((s) => `<option value="${esc(s.code)}" ${params.supplier === s.code ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const catOpts = cats.slice(0, 60).map((c) => `<option value="${esc(c.category)}" ${params.category === c.category ? 'selected' : ''}>${esc(c.category)} (${c.n})</option>`).join('');
   $('#view').innerHTML = `
     <div class="grid cards" style="margin-bottom:16px">

@@ -479,9 +479,11 @@ if (globalSearchBox) {
 async function loadSettings() {
   try {
     state.settings = await GET('/settings');
-    state.suppliers = await GET('/suppliers');
     const cur = state.settings.base_currency || 'USD';
     $('#baseCur').textContent = 'Base ' + cur;
+  } catch (e) { /* ignore */ }
+  try {
+    state.suppliers = await GET('/suppliers');
   } catch (e) { /* ignore */ }
 }
 
