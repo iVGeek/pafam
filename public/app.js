@@ -352,9 +352,12 @@ function openChat(id) {
 
 async function openAssistant() {
   if (!$('#chatLauncher')) await initAssistant();
+  else await refreshAssistantStatus();
   const panel = $('#chatPanel');
   if (panel) {
     panel.classList.remove('hidden');
+    document.body.classList.toggle('chat-open', true);
+    document.body.classList.toggle('chat-expanded', panel.classList.contains('expanded'));
     const input = $('#chatInput');
     if (input) input.focus();
   }
@@ -376,18 +379,51 @@ function isTextFile(f) {
   return type.startsWith('text/') || type === 'application/json' || type === 'application/xml' || TEXT_EXT.includes(ext);
 }
 
+async function extractFileViaServer(file) {
+  const fd = new FormData();
+  fd.append('file', file, file.name);
+  const r = await fetch('/api/ai/read-file', { method: 'POST', body: fd });
+  if (!r.ok) throw new Error('read-file failed');
+  return r.json();
+}
+
 async function addFiles(fileList) {
   const arr = Array.from(fileList || []);
   const totalTextBudget = 60000; // keep the request under the server's 5 MB body limit
   let used = pendingFiles.reduce((n, f) => n + (f.text ? f.text.length : 0), 0);
+  const sheetExt = new Set(['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'tsv']);
   for (const f of arr) {
     const item = { name: f.name, size: f.size, type: f.type || '' };
+    const ext = (String(f.name).split('.').pop() || '').toLowerCase();
     try {
       if (isTextFile(f) && f.size <= 512 * 1024 && used < totalTextBudget) {
         const text = await f.text();
         const room = totalTextBudget - used;
         item.text = text.length > room ? text.slice(0, room) + '\n…[truncated]' : text;
         used += item.text.length;
+      } else if (sheetExt.has(ext) && f.size <= 15 * 1024 * 1024 && used < totalTextBudget) {
+        // Spreadsheets are binary; extract their content server-side so the
+        // assistant can actually read what the user attached.
+        const res = await extractFileViaServer(f);
+        if (res && res.text) {
+          const room = totalTextBudget - used;
+          item.text = res.text.length > room ? res.text.slice(0, room) + '\n…[truncated]' : res.text;
+          used += item.text.length;
+        } else if (res && res.note) {
+          item.note = res.note;
+        }
+      } else if (!isTextFile(f) && f.size <= 15 * 1024 * 1024) {
+        // Best-effort server extraction for other types (may return a note).
+        try {
+          const res = await extractFileViaServer(f);
+          if (res && res.text) {
+            const room = Math.max(0, totalTextBudget - used);
+            item.text = res.text.length > room ? res.text.slice(0, room) + '\n…[truncated]' : res.text;
+            used += item.text.length;
+          } else if (res && res.note) {
+            item.note = res.note;
+          }
+        } catch (_) { /* attach by name only */ }
       }
     } catch (_) { /* unreadable file: attach by name only */ }
     pendingFiles.push(item);
@@ -400,6 +436,8 @@ function attachmentsPrompt(files) {
   const parts = files.map((f) => {
     let s = `- ${f.name} (${humanSize(f.size)}${f.type ? ', ' + f.type : ''})`;
     if (f.text) s += `\n\`\`\`\n${f.text}\n\`\`\``;
+    else if (f.note) s += `\n(${f.note})`;
+    else s += `\n(content could not be extracted as text; only metadata is available)`;
     return s;
   });
   return '\n\nAttached files:\n' + parts.join('\n');
@@ -650,6 +688,9 @@ async function sendChat() {
   pendingFiles = [];
   renderAttachments();
   if (chat.enabled === false) {
+    await refreshAssistantStatus();
+  }
+  if (chat.enabled === false) {
     chat.messages.push({ role: 'assistant', content: 'The assistant is not configured on the server yet. Ask an admin to set AI_BASE_URL, AI_API_KEY and AI_MODEL, then restart.' });
     saveChatHistory();
     renderChat();
@@ -760,8 +801,25 @@ function stopChat() {
   if (chat.controller) chat.controller.abort();
 }
 
+async function refreshAssistantStatus() {
+  try {
+    const s = await GET('/ai/status');
+    chat.enabled = !!s.enabled;
+    chat.model = s.model || '';
+    chat.models = s.models || (s.model ? [s.model] : []);
+    setChatModelLabel();
+    return !!s.enabled;
+  } catch (_) {
+    // Keep a previously-known good status; a transient fetch failure must not
+    // lock the UI into "not configured" until reload.
+    if (chat.enabled !== true) chat.enabled = false;
+    setChatModelLabel();
+    return chat.enabled === true;
+  }
+}
+
 async function initAssistant() {
-  if ($('#chatLauncher')) return;
+  if ($('#chatLauncher')) { await refreshAssistantStatus(); return; }
   const btn = document.createElement('button');
   btn.id = 'chatLauncher';
   btn.className = 'chat-launcher';
@@ -795,10 +853,10 @@ async function initAssistant() {
     document.body.classList.toggle('chat-open', !panel.classList.contains('hidden'));
     document.body.classList.toggle('chat-expanded', panel.classList.contains('expanded'));
   };
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     panel.classList.toggle('hidden');
     syncChatBodyClass();
-    if (!panel.classList.contains('hidden')) $('#chatInput').focus();
+    if (!panel.classList.contains('hidden')) { await refreshAssistantStatus(); $('#chatInput').focus(); }
   });
   $('#chatClose').addEventListener('click', () => { panel.classList.add('hidden'); syncChatBodyClass(); });
   $('#chatExpand').addEventListener('click', () => {
@@ -817,13 +875,7 @@ async function initAssistant() {
   $('#chatInput').addEventListener('paste', () => setTimeout(fitInput, 0));
   $('#chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!chat.streaming) sendChat(); } });
   loadChatHistory();
-  try {
-    const s = await GET('/ai/status');
-    chat.enabled = !!s.enabled;
-    chat.model = s.model || '';
-    chat.models = s.models || (s.model ? [s.model] : []);
-    setChatModelLabel();
-  } catch (e) { chat.enabled = false; }
+  await refreshAssistantStatus();
   renderChat();
 }
 
